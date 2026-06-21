@@ -403,6 +403,7 @@ vim.pack.add({
 		branch = "main",
 		build = ":TSUpdate",
 	},
+	"https://github.com/folke/which-key.nvim",
 	-- Language Server Protocols
 	"https://www.github.com/neovim/nvim-lspconfig",
 	"https://github.com/mason-org/mason.nvim",
