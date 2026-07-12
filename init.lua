@@ -300,6 +300,7 @@ vim.api.nvim_create_autocmd("BufWritePre", {
 	group = augroup,
 	pattern = {
 		"*.lua",
+		"*.luau",
 		"*.py",
 		"*.go",
 		"*.js",
@@ -735,11 +736,51 @@ vim.lsp.config["*"] = {
 	capabilities = require("blink.cmp").get_lsp_capabilities(),
 }
 
+-- A Roblox project claims its .lua files for luau_lsp; everywhere else lua_ls
+-- owns them. The two servers key off the same markers so they never overlap.
+local roblox_markers = { "default.project.json", "wally.toml", "sourcemap.json" }
+
+local function roblox_root(bufnr)
+	local found = vim.fs.find(roblox_markers, {
+		path = vim.api.nvim_buf_get_name(bufnr),
+		upward = true,
+	})[1]
+	return found and vim.fs.dirname(found) or nil
+end
+
 vim.lsp.config("lua_ls", {
+	root_dir = function(bufnr, on_dir)
+		if roblox_root(bufnr) then
+			return
+		end
+		on_dir(vim.fs.root(bufnr, { ".luarc.json", ".luarc.jsonc", ".git", "lua" }) or vim.fn.getcwd())
+	end,
 	settings = {
 		Lua = {
+			runtime = { version = "LuaJIT" },
+			workspace = {
+				library = vim.api.nvim_get_runtime_file("lua", true),
+				checkThirdParty = false,
+			},
 			diagnostics = { globals = { "vim" } },
 			telemetry = { enable = false },
+		},
+	},
+})
+
+vim.lsp.config("luau_lsp", {
+	filetypes = { "lua", "luau" },
+	root_dir = function(bufnr, on_dir)
+		local root = roblox_root(bufnr)
+		if root then
+			on_dir(root)
+		end
+	end,
+	settings = {
+		["luau-lsp"] = {
+			completion = {
+				imports = { enabled = true },
+			},
 		},
 	},
 })
@@ -757,7 +798,7 @@ vim.g.rustaceanvim = {
 
 do
 	-- Lua
-	local luacheck = require("efmls-configs.linters.luacheck")
+	local selene = require("efmls-configs.linters.selene")
 	local stylua = require("efmls-configs.formatters.stylua")
 
 	-- Python
@@ -791,6 +832,7 @@ do
 			"json",
 			"jsonc",
 			"lua",
+			"luau",
 			"markdown",
 			"python",
 			"sh",
@@ -808,7 +850,8 @@ do
 				javascriptreact = { eslint_d, prettier_d },
 				json = { eslint_d, fixjson },
 				jsonc = { eslint_d, fixjson },
-				lua = { luacheck, stylua },
+				lua = { selene, stylua },
+				luau = { selene, stylua },
 				markdown = { prettier_d },
 				python = { flake8, black },
 				sh = { shellcheck, shfmt },
@@ -822,6 +865,7 @@ end
 -- :Mason, install LSP
 vim.lsp.enable({
 	"lua_ls",
+	"luau_lsp",
 	"pyright",
 	"bashls",
 	"ts_ls",

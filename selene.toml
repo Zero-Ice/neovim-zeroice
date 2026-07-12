@@ -1,0 +1,7 @@
+std = "lua51+vim"
+
+[lints]
+# Neovim runs LuaJIT, which accepts \u{XXXX} escapes (Nerd Font icons).
+bad_string_escape = "allow"
+# Statusline exports (_G.mode_icon, ...) are read back by %{v:lua.*} expressions.
+global_usage = "allow"
